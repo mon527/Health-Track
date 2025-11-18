@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Healthtrack - Barangay Clinic Management System (PostgreSQL)</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+                'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+                sans-serif;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // API Configuration
+        const API_BASE_URL = 'http://localhost:3001/api';
+
+        // API Helper Functions
+        const api = {
+          async get(endpoint) {
+            const response = await fetch(`${API_BASE_URL}${endpoint}`);
+            if (!response.ok) throw new Error('Failed to fetch');
+            return response.json();
+          },
+          
+          async post(endpoint, data) {
+            const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(data)
+            });
+            if (!response.ok) throw new Error('Failed to post');
+            return response.json();
+          },
+          
+          async put(endpoint, data) {
+            const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(data)
+            });
+            if (!response.ok) throw new Error('Failed to update');
+            return response.json();
+          },
+          
+          async delete(endpoint) {
+            const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+              method: 'DELETE'
+            });
+            if (!response.ok) throw new Error('Failed to delete');
+            return response.json();
+          }
+        };
+
+        // Lucide React Icons as inline SVG components
+        const Activity = ({ className }) => (
+            <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+            </svg>
+        );
+
+        const UserPlus = ({ className }) => (
+            <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+            </svg>
+        );
+
+        const Users = ({ className }) => (
+            <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+            </svg>
+        );
+
+        const Clock = ({ className }) => (
+            <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+        );
+
+        const AlertCircle = ({ className }) => (
+            <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+        );
+
+        const CheckCircle = ({ className }) => (
+            <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+        );
+
+        const List = ({ className }) => (
+            <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+        );
+
+        const Calendar = ({ className }) => (
+            <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+        );
+
+        const Download = ({ className }) => (
+            <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+        );
+
+        const FileSpreadsheet = ({ className }) => (
+            <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+        );
+
+        const Healthtrack = () => {
+          const [activeTab, setActiveTab] = useState('dashboard');
+          const [patients, setPatients] = useState([]);
+          const [queue, setQueue] = useState([]);
+          const [visitLog, setVisitLog] = useState([]);
+          const [showAddPatient, setShowAddPatient] = useState(false);
+          const [loading, setLoading] = useState(true);
+          const [error, setError] = useState(null);
+
+          // Load data from PostgreSQL on component mount
+          useEffect(() => {
+            loadAllData();
+          }, []);
+
+          const loadAllData = async () => {
+            try {
+              setLoading(true);
+              setError(null);
+              
+              const [patientsData, queueData, visitLogData] = await Promise.all([
+                api.get('/patients'),
+                api.get('/queue'),
+                api.get('/visitlog')
+              ]);
+              
+              setPatients(patientsData);
+              setQueue(queueData);
+              setVisitLog(visitLogData);
+            } catch (err) {
+              console.error('Error loading data:', err);
+              setError('Failed to load data from server. Make sure the backend is running.');
+            } finally {
+              setLoading(false);
+            }
+          };
+
+          const [newPatient, setNewPatient] = useState({
+            name: '',
+            age: '',
+            gender: '',
+            contact: '',
+            address: '',
+            priority: 'Regular',
+            chiefComplaint: ''
+          });
+
+          const priorityLevels = {
+            Emergency: { color: 'bg-red-500', textColor: 'text-red-700', bgLight: 'bg-red-50', border: 'border-red-200', weight: 1 },
+            Urgent: { color: 'bg-orange-500', textColor: 'text-orange-700', bgLight: 'bg-orange-50', border: 'border-orange-200', weight: 2 },
+            Regular: { color: 'bg-green-500', textColor: 'text-green-700', bgLight: 'bg-green-50', border: 'border-green-200', weight: 3 }
+          };
+
+          const addToQueue = async () => {
+            if (!newPatient.name || !newPatient.age || !newPatient.chiefComplaint) {
+              alert('Please fill in all required fields (Name, Age, Chief Complaint)');
+              return;
+            }
+
+            try {
+              const patient = {
+                patient_id: Date.now(),
+                name: newPatient.name,
+                age: parseInt(newPatient.age),
+                gender: newPatient.gender,
+                contact: newPatient.contact,
+                address: newPatient.address,
+                priority: newPatient.priority,
+                chief_complaint: newPatient.chiefComplaint,
+                queue_number: queue.length + 1,
+                timestamp: new Date().toISOString(),
+                status: 'Waiting'
+              };
+
+              // Add to queue in database
+              const addedToQueue = await api.post('/queue', patient);
+              
+              // Add to patients in database
+              const patientData = {
+                name: newPatient.name,
+                age: parseInt(newPatient.age),
+                gender: newPatient.gender,
+                contact: newPatient.contact,
+                address: newPatient.address
+              };
+              await api.post('/patients', patientData);
+
+              // Reload data
+              await loadAllData();
+              
+              setShowAddPatient(false);
+              setNewPatient({
+                name: '', age: '', gender: '', contact: '', address: '',
+                priority: 'Regular', chiefComplaint: ''
+              });
+            } catch (err) {
+              console.error('Error adding to queue:', err);
+              alert('Failed to add patient to queue');
+            }
+          };
+
+          const markAsServed = async (id) => {
+            try {
+              const patient = queue.find(p => p.id === id);
+              if (!patient) return;
+
+              // Add to visit log
+              const visitData = {
+                patient_id: patient.patient_id,
+                name: patient.name,
+                age: patient.age,
+                gender: patient.gender,
+                contact: patient.contact,
+                address: patient.address,
+                priority: patient.priority,
+                chief_complaint: patient.chief_complaint,
+                queue_number: patient.queue_number,
+                visit_date: new Date().toISOString(),
+                status: 'Completed',
+                notes: ''
+              };
+              
+              await api.post('/visitlog', visitData);
+              
+              // Remove from queue
+              await api.delete(`/queue/${id}`);
+              
+              // Reload data
+              await loadAllData();
+            } catch (err) {
+              console.error('Error marking as served:', err);
+              alert('Failed to mark patient as served');
+            }
+          };
+
+          const removeFromQueue = async (id) => {
+            if (!confirm('Are you sure you want to remove this patient from the queue?')) return;
+            
+            try {
+              await api.delete(`/queue/${id}`);
+              await loadAllData();
+            } catch (err) {
+              console.error('Error removing from queue:', err);
+              alert('Failed to remove patient from queue');
+            }
+          };
+
+          const exportToExcel = () => {
+            const wb = XLSX.utils.book_new();
+            
+            const queueData = queue.map(p => ({
+              'Queue #': p.queue_number,
+              'Name': p.name,
+              'Age': p.age,
+              'Gender': p.gender,
+              'Priority': p.priority,
+              'Chief Complaint': p.chief_complaint,
+              'Time': new Date(p.timestamp).toLocaleString(),
+              'Status': p.status
+            }));
+            
+            const visitData = visitLog.map(v => ({
+              'Date': new Date(v.visit_date).toLocaleDateString(),
+              'Time': new Date(v.visit_date).toLocaleTimeString(),
+              'Name': v.name,
+              'Age': v.age,
+              'Gender': v.gender,
+              'Priority': v.priority,
+              'Chief Complaint': v.chief_complaint
+            }));
+
+            const ws1 = XLSX.utils.json_to_sheet(queueData);
+            const ws2 = XLSX.utils.json_to_sheet(visitData);
+            
+            XLSX.utils.book_append_sheet(wb, ws1, "Current Queue");
+            XLSX.utils.book_append_sheet(wb, ws2, "Visit Log");
+            
+            XLSX.writeFile(wb, `healthtrack_report_${new Date().toLocaleDateString()}.xlsx`);
+          };
+
+          const getTimeOfDay = () => {
+            const hour = new Date().getHours();
+            if (hour < 12) return 'morning';
+            if (hour < 18) return 'afternoon';
+            return 'evening';
+          };
+
+          const stats = {
+            waiting: queue.filter(p => p.status === 'Waiting').length,
+            inProgress: queue.filter(p => p.status === 'In Progress').length,
+            served: visitLog.filter(v => {
+              const visitDate = new Date(v.visit_date);
+              const today = new Date();
+              return visitDate.toDateString() === today.toDateString();
+            }).length,
+            emergency: queue.filter(p => p.priority === 'Emergency').length
+          };
+
+          if (loading) {
+            return (
+              <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+                <div className="text-center">
+                  <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
+                  <p className="mt-4 text-gray-600">Loading data...</p>
+                </div>
+              </div>
+            );
+          }
+
+          if (error) {
+            return (
+              <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+                <div className="bg-white p-8 rounded-lg shadow-md max-w-md">
+                  <div className="text-red-600 mb-4">
+                    <AlertCircle className="w-12 h-12 mx-auto" />
+                  </div>
+                  <h2 className="text-xl font-bold text-gray-800 text-center mb-2">Connection Error</h2>
+                  <p className="text-gray-600 text-center mb-4">{error}</p>
+                  <button
+                    onClick={loadAllData}
+                    className="w-full px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium"
+                  >
+                    Retry Connection
+                  </button>
+                </div>
+              </div>
+            );
+          }
+
+          return (
+            <div className="min-h-screen bg-gray-50">
+              {/* Header */}
+              <div className="bg-gradient-to-r from-blue-600 to-blue-800 text-white p-6 shadow-lg">
+                <div className="container mx-auto">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h1 className="text-3xl font-bold">Healthtrack</h1>
+                      <p className="text-blue-100 mt-1">Barangay Clinic Management System (PostgreSQL)</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-sm text-blue-100">Good {getTimeOfDay()}!</p>
+                      <p className="text-xs text-blue-200">{new Date().toLocaleDateString('en-PH', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Navigation */}
+              <div className="bg-white shadow-sm border-b">
+                <div className="container mx-auto px-6">
+                  <div className="flex space-x-1">
+                    {[
+                      { id: 'dashboard', label: 'Dashboard', icon: Activity },
+                      { id: 'queue', label: 'Queue Management', icon: List },
+                      { id: 'patients', label: 'Patient Records', icon: Users },
+                      { id: 'reports', label: 'Reports', icon: Calendar }
+                    ].map(tab => (
+                      <button
+                        key={tab.id}
+                        onClick={() => setActiveTab(tab.id)}
+                        className={`flex items-center space-x-2 px-6 py-4 font-medium transition-colors border-b-2 ${
+                          activeTab === tab.id
+                            ? 'text-blue-600 border-blue-600'
+                            : 'text-gray-600 border-transparent hover:text-gray-800 hover:bg-gray-50'
+                        }`}
+                      >
+                        <tab.icon className="w-5 h-5" />
+                        <span>{tab.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Main Content */}
+              <div className="container mx-auto px-6 py-8">
+                {/* Dashboard Tab */}
+                {activeTab === 'dashboard' && (
+                  <div className="space-y-6">
+                    {/* Quick Stats */}
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+                      <div className="bg-white rounded-lg shadow-md p-6">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <p className="text-gray-500 text-sm font-medium">Waiting</p>
+                            <p className="text-3xl font-bold text-gray-800 mt-2">{stats.waiting}</p>
+                          </div>
+                          <div className="bg-blue-100 p-3 rounded-full">
+                            <Clock className="w-8 h-8 text-blue-600" />
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="bg-white rounded-lg shadow-md p-6">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <p className="text-gray-500 text-sm font-medium">In Progress</p>
+                            <p className="text-3xl font-bold text-gray-800 mt-2">{stats.inProgress}</p>
+                          </div>
+                          <div className="bg-yellow-100 p-3 rounded-full">
+                            <Activity className="w-8 h-8 text-yellow-600" />
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="bg-white rounded-lg shadow-md p-6">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <p className="text-gray-500 text-sm font-medium">Served Today</p>
+                            <p className="text-3xl font-bold text-gray-800 mt-2">{stats.served}</p>
+                          </div>
+                          <div className="bg-green-100 p-3 rounded-full">
+                            <CheckCircle className="w-8 h-8 text-green-600" />
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="bg-white rounded-lg shadow-md p-6">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <p className="text-gray-500 text-sm font-medium">Emergency Cases</p>
+                            <p className="text-3xl font-bold text-gray-800 mt-2">{stats.emergency}</p>
+                          </div>
+                          <div className="bg-red-100 p-3 rounded-full">
+                            <AlertCircle className="w-8 h-8 text-red-600" />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Quick Actions */}
+                    <div className="bg-white rounded-lg shadow-md p-6">
+                      <h2 className="text-xl font-bold text-gray-800 mb-4">Quick Actions</h2>
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <button
+                          onClick={() => setShowAddPatient(true)}
+                          className="flex items-center justify-center space-x-2 bg-blue-600 text-white px-6 py-4 rounded-lg hover:bg-blue-700 transition-colors shadow-md"
+                        >
+                          <UserPlus className="w-5 h-5" />
+                          <span className="font-medium">Add New Patient</span>
+                        </button>
+
+                        <button
+                          onClick={() => setActiveTab('queue')}
+                          className="flex items-center justify-center space-x-2 bg-green-600 text-white px-6 py-4 rounded-lg hover:bg-green-700 transition-colors shadow-md"
+                        >
+                          <List className="w-5 h-5" />
+                          <span className="font-medium">View Queue</span>
+                        </button>
+
+                        <button
+                          onClick={exportToExcel}
+                          className="flex items-center justify-center space-x-2 bg-purple-600 text-white px-6 py-4 rounded-lg hover:bg-purple-700 transition-colors shadow-md"
+                        >
+                          <Download className="w-5 h-5" />
+                          <span className="font-medium">Export Report</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Current Queue Preview */}
+                    <div className="bg-white rounded-lg shadow-md p-6">
+                      <div className="flex items-center justify-between mb-4">
+                        <h2 className="text-xl font-bold text-gray-800">Current Queue</h2>
+                        <button
+                          onClick={() => setActiveTab('queue')}
+                          className="text-blue-600 hover:text-blue-700 font-medium text-sm"
+                        >
+                          View All →
+                        </button>
+                      </div>
+                      
+                      {queue.length === 0 ? (
+                        <div className="text-center py-8 text-gray-500">
+                          <Clock className="w-12 h-12 mx-auto mb-2 text-gray-400" />
+                          <p>No patients in queue</p>
+                        </div>
+                      ) : (
+                        <div className="space-y-3">
+                          {queue.slice(0, 5).map((patient) => (
+                            <div
+                              key={patient.id}
+                              className={`flex items-center justify-between p-4 rounded-lg border ${priorityLevels[patient.priority].bgLight} ${priorityLevels[patient.priority].border}`}
+                            >
+                              <div className="flex items-center space-x-4">
+                                <div className={`${priorityLevels[patient.priority].color} text-white w-10 h-10 rounded-full flex items-center justify-center font-bold`}>
+                                  {patient.queue_number}
+                                </div>
+                                <div>
+                                  <p className="font-semibold text-gray-800">{patient.name}</p>
+                                  <p className="text-sm text-gray-600">{patient.age} years old • {patient.priority}</p>
+                                </div>
+                              </div>
+                              <span className={`px-3 py-1 rounded-full text-xs font-medium ${
+                                patient.status === 'Waiting' ? 'bg-yellow-100 text-yellow-800' :
+                                patient.status === 'In Progress' ? 'bg-blue-100 text-blue-800' :
+                                'bg-gray-100 text-gray-800'
+                              }`}>
+                                {patient.status}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Queue Management Tab */}
+                {activeTab === 'queue' && (
+                  <div className="space-y-6">
+                    <div className="flex items-center justify-between">
+                      <h2 className="text-2xl font-bold text-gray-800">Queue Management</h2>
+                      <button
+                        onClick={() => setShowAddPatient(true)}
+                        className="flex items-center space-x-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors"
+                      >
+                        <UserPlus className="w-5 h-5" />
+                        <span>Add Patient</span>
+                      </button>
+                    </div>
+
+                    {queue.length === 0 ? (
+                      <div className="bg-white rounded-lg shadow-md p-12 text-center">
+                        <Clock className="w-16 h-16 mx-auto mb-4 text-gray-400" />
+                        <h3 className="text-xl font-semibold text-gray-800 mb-2">No Patients in Queue</h3>
+                        <p className="text-gray-600 mb-6">Add a new patient to get started</p>
+                        <button
+                          onClick={() => setShowAddPatient(true)}
+                          className="inline-flex items-center space-x-2 bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition-colors"
+                        >
+                          <UserPlus className="w-5 h-5" />
+                          <span>Add Patient</span>
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="space-y-4">
+                        {queue.map((patient) => (
+                          <div
+                            key={patient.id}
+                            className={`bg-white rounded-lg shadow-md p-6 border-l-4 ${priorityLevels[patient.priority].color.replace('bg-', 'border-')}`}
+                          >
+                            <div className="flex items-start justify-between">
+                              <div className="flex items-start space-x-4">
+                                <div className={`${priorityLevels[patient.priority].color} text-white w-12 h-12 rounded-full flex items-center justify-center font-bold text-xl`}>
+                                  {patient.queue_number}
+                                </div>
+                                <div className="flex-1">
+                                  <div className="flex items-center space-x-3 mb-2">
+                                    <h3 className="text-xl font-bold text-gray-800">{patient.name}</h3>
+                                    <span className={`px-3 py-1 rounded-full text-xs font-medium ${
+                                      patient.status === 'Waiting' ? 'bg-yellow-100 text-yellow-800' :
+                                      patient.status === 'In Progress' ? 'bg-blue-100 text-blue-800' :
+                                      'bg-gray-100 text-gray-800'
+                                    }`}>
+                                      {patient.status}
+                                    </span>
+                                    <span className={`px-3 py-1 rounded-full text-xs font-medium ${priorityLevels[patient.priority].bgLight} ${priorityLevels[patient.priority].textColor}`}>
+                                      {patient.priority}
+                                    </span>
+                                  </div>
+                                  
+                                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm text-gray-600 mb-3">
+                                    <div>
+                                      <span className="font-medium">Age:</span> {patient.age}
+                                    </div>
+                                    <div>
+                                      <span className="font-medium">Gender:</span> {patient.gender || 'N/A'}
+                                    </div>
+                                    <div>
+                                      <span className="font-medium">Contact:</span> {patient.contact || 'N/A'}
+                                    </div>
+                                  </div>
+                                  
+                                  {patient.address && (
+                                    <div className="text-sm text-gray-600 mb-2">
+                                      <span className="font-medium">Address:</span> {patient.address}
+                                    </div>
+                                  )}
+                                  
+                                  <div className="bg-gray-50 p-3 rounded-lg">
+                                    <p className="text-sm font-medium text-gray-700 mb-1">Chief Complaint:</p>
+                                    <p className="text-sm text-gray-600">{patient.chief_complaint}</p>
+                                  </div>
+                                  
+                                  <div className="text-xs text-gray-500 mt-2">
+                                    Added: {new Date(patient.timestamp).toLocaleString()}
+                                  </div>
+                                </div>
+                              </div>
+                              
+                              <div className="flex flex-col space-y-2">
+                                <button
+                                  onClick={() => markAsServed(patient.id)}
+                                  className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors text-sm font-medium whitespace-nowrap"
+                                >
+                                  Mark as Served
+                                </button>
+                                <button
+                                  onClick={() => removeFromQueue(patient.id)}
+                                  className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors text-sm font-medium"
+                                >
+                                  Remove
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Patient Records Tab */}
+                {activeTab === 'patients' && (
+                  <div className="space-y-6">
+                    <div className="flex items-center justify-between">
+                      <h2 className="text-2xl font-bold text-gray-800">Patient Records</h2>
+                      <div className="text-sm text-gray-600">Total Patients: {patients.length}</div>
+                    </div>
+
+                    {patients.length === 0 ? (
+                      <div className="bg-white rounded-lg shadow-md p-12 text-center">
+                        <Users className="w-16 h-16 mx-auto mb-4 text-gray-400" />
+                        <h3 className="text-xl font-semibold text-gray-800 mb-2">No Patient Records</h3>
+                        <p className="text-gray-600">Patient records will appear here after they are added to the queue</p>
+                      </div>
+                    ) : (
+                      <div className="bg-white rounded-lg shadow-md overflow-hidden">
+                        <div className="overflow-x-auto">
+                          <table className="w-full">
+                            <thead className="bg-gray-50 border-b">
+                              <tr>
+                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
+                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Age</th>
+                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Gender</th>
+                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Contact</th>
+                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Address</th>
+                              </tr>
+                            </thead>
+                            <tbody className="bg-white divide-y divide-gray-200">
+                              {patients.map((patient) => (
+                                <tr key={patient.id} className="hover:bg-gray-50">
+                                  <td className="px-6 py-4 whitespace-nowrap">
+                                    <div className="text-sm font-medium text-gray-900">{patient.name}</div>
+                                  </td>
+                                  <td className="px-6 py-4 whitespace-nowrap">
+                                    <div className="text-sm text-gray-900">{patient.age}</div>
+                                  </td>
+                                  <td className="px-6 py-4 whitespace-nowrap">
+                                    <div className="text-sm text-gray-900">{patient.gender || 'N/A'}</div>
+                                  </td>
+                                  <td className="px-6 py-4 whitespace-nowrap">
+                                    <div className="text-sm text-gray-900">{patient.contact || 'N/A'}</div>
+                                  </td>
+                                  <td className="px-6 py-4">
+                                    <div className="text-sm text-gray-900">{patient.address || 'N/A'}</div>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Reports Tab */}
+                {activeTab === 'reports' && (
+                  <div className="space-y-6">
+                    <div className="flex items-center justify-between">
+                      <h2 className="text-2xl font-bold text-gray-800">Visit Log & Reports</h2>
+                      <button
+                        onClick={exportToExcel}
+                        className="flex items-center space-x-2 bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors"
+                      >
+                        <FileSpreadsheet className="w-5 h-5" />
+                        <span>Export to Excel</span>
+                      </button>
+                    </div>
+
+                    <div className="bg-white rounded-lg shadow-md p-6">
+                      <h3 className="text-lg font-semibold text-gray-800 mb-4">Report Statistics</h3>
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        <div className="text-center p-4 bg-gray-50 rounded-lg">
+                          <p className="text-2xl font-bold text-gray-800">{visitLog.length}</p>
+                          <p className="text-sm text-gray-600 mt-1">Total Visits</p>
+                        </div>
+                        <div className="text-center p-4 bg-gray-50 rounded-lg">
+                          <p className="text-2xl font-bold text-gray-800">{queue.length}</p>
+                          <p className="text-sm text-gray-600 mt-1">In Queue</p>
+                        </div>
+                        <div className="text-center p-4 bg-gray-50 rounded-lg">
+                          <p className="text-2xl font-bold text-gray-800">{stats.served}</p>
+                          <p className="text-sm text-gray-600 mt-1">Today's Visits</p>
+                        </div>
+                        <div className="text-center p-4 bg-gray-50 rounded-lg">
+                          <p className="text-2xl font-bold text-gray-800">{patients.length}</p>
+                          <p className="text-sm text-gray-600 mt-1">Total Patients</p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="bg-white rounded-lg shadow-md overflow-hidden">
+                      <div className="p-6 border-b">
+                        <h3 className="text-lg font-semibold text-gray-800">Visit History</h3>
+                      </div>
+                      
+                      {visitLog.length === 0 ? (
+                        <div className="p-12 text-center">
+                          <Calendar className="w-16 h-16 mx-auto mb-4 text-gray-400" />
+                          <p className="text-gray-600">No visit records yet</p>
+                        </div>
+                      ) : (
+                        <div className="overflow-x-auto">
+                          <table className="w-full">
+                            <thead className="bg-gray-50">
+                              <tr>
+                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date & Time</th>
+                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
+                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Age</th>
+                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Priority</th>
+                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Chief Complaint</th>
+                              </tr>
+                            </thead>
+                            <tbody className="bg-white divide-y divide-gray-200">
+                              {visitLog.map((visit) => (
+                                <tr key={visit.id} className="hover:bg-gray-50">
+                                  <td className="px-6 py-4 whitespace-nowrap">
+                                    <div className="text-sm text-gray-900">{new Date(visit.visit_date).toLocaleString()}</div>
+                                  </td>
+                                  <td className="px-6 py-4 whitespace-nowrap">
+                                    <div className="text-sm font-medium text-gray-900">{visit.name}</div>
+                                  </td>
+                                  <td className="px-6 py-4 whitespace-nowrap">
+                                    <div className="text-sm text-gray-900">{visit.age}</div>
+                                  </td>
+                                  <td className="px-6 py-4 whitespace-nowrap">
+                                    <span className={`px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full ${
+                                      visit.priority === 'Emergency' ? 'bg-red-100 text-red-800' :
+                                      visit.priority === 'Urgent' ? 'bg-orange-100 text-orange-800' :
+                                      'bg-green-100 text-green-800'
+                                    }`}>
+                                      {visit.priority}
+                                    </span>
+                                  </td>
+                                  <td className="px-6 py-4">
+                                    <div className="text-sm text-gray-900">{visit.chief_complaint}</div>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Add Patient Modal */}
+              {showAddPatient && (
+                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+                  <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+                    <div className="p-6 border-b">
+                      <h3 className="text-xl font-bold text-gray-800">Add New Patient</h3>
+                    </div>
+                    
+                    <div className="p-6 space-y-4">
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">
+                            Patient Name <span className="text-red-500">*</span>
+                          </label>
+                          <input
+                            type="text"
+                            value={newPatient.name}
+                            onChange={(e) => setNewPatient({...newPatient, name: e.target.value})}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                            placeholder="Juan Dela Cruz"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">
+                            Age <span className="text-red-500">*</span>
+                          </label>
+                          <input
+                            type="number"
+                            value={newPatient.age}
+                            onChange={(e) => setNewPatient({...newPatient, age: e.target.value})}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                            placeholder="25"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">Gender</label>
+                          <select
+                            value={newPatient.gender}
+                            onChange={(e) => setNewPatient({...newPatient, gender: e.target.value})}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                          >
+                            <option value="">Select Gender</option>
+                            <option value="Male">Male</option>
+                            <option value="Female">Female</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">Contact Number</label>
+                          <input
+                            type="tel"
+                            value={newPatient.contact}
+                            onChange={(e) => setNewPatient({...newPatient, contact: e.target.value})}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                            placeholder="09XX XXX XXXX"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Address</label>
+                        <input
+                          type="text"
+                          value={newPatient.address}
+                          onChange={(e) => setNewPatient({...newPatient, address: e.target.value})}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                          placeholder="Barangay, City"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          Priority Level <span className="text-red-500">*</span>
+                        </label>
+                        <select
+                          value={newPatient.priority}
+                          onChange={(e) => setNewPatient({...newPatient, priority: e.target.value})}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        >
+                          <option value="Regular">Regular - Non-urgent cases</option>
+                          <option value="Urgent">Urgent - Needs prompt attention</option>
+                          <option value="Emergency">Emergency - Critical condition</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          Chief Complaint <span className="text-red-500">*</span>
+                        </label>
+                        <textarea
+                          value={newPatient.chiefComplaint}
+                          onChange={(e) => setNewPatient({...newPatient, chiefComplaint: e.target.value})}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                          rows="3"
+                          placeholder="Describe the patient's symptoms or reason for visit"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="p-6 border-t bg-gray-50 flex justify-end space-x-3">
+                      <button
+                        onClick={() => {
+                          setShowAddPatient(false);
+                          setNewPatient({
+                            name: '', age: '', gender: '', contact: '', address: '',
+                            priority: 'Regular', chiefComplaint: ''
+                          });
+                        }}
+                        className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-100 font-medium transition-colors"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        onClick={addToQueue}
+                        className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium transition-colors"
+                      >
+                        Add to Queue
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        };
+
+        ReactDOM.render(<Healthtrack />, document.getElementById('root'));
+    </script>
+</body>
+</html>
